@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ملخصاتي — تطبيق الملخصات الدراسية</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: #f3f6fb; color: #1b365d; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 430px; min-height: 100vh; background: #fff; box-shadow: 0 0 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
+    header { background: #1b365d; color: #fff; padding: 16px; display: flex; align-items: center; justify-content: space-between; }
+    header h1 { margin: 0; font-size: 18px; }
+    .back-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .screen { display: none; padding: 16px; flex: 1; }
+    .screen.active { display: block; }
+    input[type="text"] { width: 100%; padding: 12px; border: 1px solid #cbd5e0; border-radius: 10px; font-size: 15px; margin-bottom: 16px; }
+    .card { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 12px; cursor: pointer; transition: 0.2s; }
+    .card:hover { border-color: #2c5282; background: #ebf4ff; }
+    .card h3 { margin: 0 0 6px 0; font-size: 16px; }
+    .card p { margin: 0; font-size: 13px; color: #4a5568; }
+    .meta { display: flex; justify-content: space-between; font-size: 13px; color: #2c5282; margin-top: 8px; font-weight: bold; }
+    .preview-box { background: #fff; border: 1px dashed #a0aec0; border-radius: 12px; padding: 16px; margin: 14px 0; line-height: 1.7; font-size: 14px; }
+    .btn { width: 100%; background: #1b365d; color: #fff; border: none; padding: 14px; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+    .btn:hover { background: #2c5282; }
+    .badge { display: inline-block; background: #e6fffa; color: #234e52; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1 id="headerTitle">ملخصاتي الدراسية</h1>
+      <button class="back-btn" id="backBtn" style="display:none;" onclick="goBack()">← رجوع</button>
+    </header>
+
+    <!-- 1. الشاشة الرئيسية: البحث والمواد -->
+    <section id="screen-home" class="screen active">
+      <input type="text" id="searchInput" placeholder="ابحث عن اسم المادة..." oninput="filterSubjects()" />
+      <div id="subjectsList"></div>
+    </section>
+
+    <!-- 2. قائمة الملخصات للمادة المختارة -->
+    <section id="screen-list" class="screen">
+      <p id="selectedSubjectLabel" style="font-weight:bold; margin-top:0;"></p>
+      <div id="summariesList"></div>
+    </section>
+
+    <!-- 3. معاينة الملخص (Target) -->
+    <section id="screen-preview" class="screen">
+      <span class="badge">معاينة الصفحة الأولى</span>
+      <h2 id="prevTitle" style="margin:6px 0;"></h2>
+      <p id="prevMeta" style="color:#4a5568; font-size:13px; margin:0;"></p>
+      <div class="preview-box" id="prevExcerpt"></div>
+      <button class="btn" onclick="openReader()">احصل على الملخص الآن</button>
+    </section>
+
+    <!-- 4. قارئ الملخص (Outcome) -->
+    <section id="screen-reader" class="screen">
+      <span class="badge">النسخة الكاملة جاهزة للقراءة</span>
+      <h2 id="readTitle" style="margin:6px 0;"></h2>
+      <div class="preview-box" id="readFull" style="border-style:solid; border-color:#cbd5e0;"></div>
+      <button class="btn" onclick="window.print()">تحميل / طباعة PDF</button>
+    </section>
+  </div>
+
+  <script>
+    const data = {
+      "برمجة موبايل": [
+        { title: "أساسيات تطوير التطبيقات", author: "سارة العتيبي", rating: "4.9 ⭐", price: "مجاني", excerpt: "1. واجهة المستخدم: تتكوّن من عناصر تعرض المحتوى وتستجيب لتفاعل المستخدم.", full: "1. واجهة المستخدم: تتكوّن من عناصر تعرض المحتوى وتستجيب لتفاعل المستخدم.\n\n2. إدارة الحالة: هي البيانات التي تتغير أثناء الاستخدام وتُحدّث الواجهة تلقائياً.\n\n3. التنقل بين الشاشات: يجب أن يكون واضحاً بأقل عدد ممكن من النقرات." }
+      ],
+      "قواعد بيانات": [
+        { title: "ملخص SQL والتطبيع", author: "أحمد حسن", rating: "4.8 ⭐", price: "مجاني", excerpt: "يشرح هذا الملخص الفرق بين المفاتيح الأساسية والأجنبية وأهم أوامر SELECT و JOIN.", full: "1. المفتاح الأساسي (Primary Key): يميّز كل صف بشكل فريد.\n\n2. أوامر الاستعلام: SELECT, WHERE, GROUP BY, JOIN.\n\n3. التطبيع (Normalization): تقليل التكرار وضمان سلامة البيانات حتى 3NF." }
+      ],
+      "ريادة أعمال": [
+        { title: "ملخص MVP Sprint 1 & 2", author: "بلال أبو بيض", rating: "5.0 ⭐", price: "مجاني", excerpt: "يركز على بناء المسار الأساسي فقط واختباره مع مستخدمين حقيقيين قبل التوسع.", full: "1. المسار الأساسي: نقطة بداية ← إجراء ← خطوة ثقة ← نتيجة نهائية.\n\n2. اختبار النماذج: راقب المستخدم دون مساعدته وسجّل مكان توقفه.\n\n3. الأمان: لا تضع مفاتيح الـ API داخل التطبيق أبداً." }
+      ]
+    };
+
+    let currentSubject = null;
+    let currentSummary = null;
+    let historyStack = ['home'];
+
+    function showScreen(name, title) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.getElementById('headerTitle').textContent = title;
+      document.getElementById('backBtn').style.display = historyStack.length > 1 ? 'inline-block' : 'none';
+    }
+
+    function navigate(name, title) {
+      historyStack.push(name);
+      showScreen(name, title);
+    }
+
+    function goBack() {
+      historyStack.pop();
+      const prev = historyStack[historyStack.length - 1];
+      const titles = { home: 'ملخصاتي الدراسية', list: currentSubject, preview: 'معاينة الملخص' };
+      showScreen(prev, titles[prev] || 'ملخصاتي الدراسية');
+    }
+
+    function filterSubjects() {
+      const q = document.getElementById('searchInput').value.trim();
+      const list = document.getElementById('subjectsList');
+      list.innerHTML = '';
+      Object.keys(data).filter(s => s.includes(q)).forEach(sub => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `<h3>${sub}</h3><p>${data[sub].length} ملخص متاح</p>`;
+        card.onclick = () => openSubject(sub);
+        list.appendChild(card);
+      });
+    }
+
+    function openSubject(sub) {
+      currentSubject = sub;
+      document.getElementById('selectedSubjectLabel').textContent = `ملخصات مادة: ${sub}`;
+      const list = document.getElementById('summariesList');
+      list.innerHTML = '';
+      data[sub].forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `<h3>${item.title}</h3><p>إعداد: ${item.author}</p><div class="meta"><span>${item.rating}</span><span>${item.price}</span></div>`;
+        card.onclick = () => openPreview(item);
+        list.appendChild(card);
+      });
+      navigate('list', sub);
+    }
+
+    function openPreview(item) {
+      currentSummary = item;
+      document.getElementById('prevTitle').textContent = item.title;
+      document.getElementById('prevMeta').textContent = `إعداد: ${item.author} • ${item.rating} • ${item.price}`;
+      document.getElementById('prevExcerpt').textContent = item.excerpt;
+      navigate('preview', 'معاينة الملخص');
+    }
+
+    function openReader() {
+      document.getElementById('readTitle').textContent = currentSummary.title;
+      document.getElementById('readFull').innerHTML = currentSummary.full.replace(/\n/g, '<br>');
+      navigate('reader', 'قارئ الملخص');
+    }
+
+    filterSubjects();
+  </script>
+</body>
+</html>
